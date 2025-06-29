@@ -1,38 +1,30 @@
-import bambulabs_api as bl
+import os
 import time
-import json
 
-IP = '192.168.18.164'  # Reemplázalo con la IP de tu impresora
-ACCESS_CODE = '40541866'  # Código de acceso
-SERIAL = '03919C452109217'  # Número de serie
+from bambulabs_api import Printer
+from dotenv import load_dotenv
 
-print("Conectando a la impresora...")
-printer = bl.Printer(IP, ACCESS_CODE, SERIAL)
+load_dotenv()
+
+IP = os.getenv('BAMBU_IP_ADDRESS')
+ACCESS_CODE = os.getenv('BAMBU_ACCESS_CODE')
+SERIAL = os.getenv('BAMBU_SERIAL')
+
+print("Waiting for printer...")
+printer = Printer(IP, ACCESS_CODE, SERIAL)
 printer.mqtt_start()
 
-print("Esperando conexión MQTT...")
-time.sleep(5)  # Dar más tiempo para que se establezca la conexión
+print("Waiting for MQTT connection ready...")
+while (printer.mqtt_client_ready() == False):
+    time.sleep(0.2)
 
-# Intentar obtener el estado varias veces
-for i in range(3):
-    try:
-        status = printer.get_state()
-        print(f'Estado de la impresora: {status}')
+state = printer.get_current_state()
+print(f'Printer status: {state}')
 
-        printer.turn_light_off()
+layer_num = printer.current_layer_num()
+total_layer_num = printer.total_layer_num()
 
-        print(json.dumps(
-            printer.mqtt_dump(),
-            sort_keys=True,
-            indent=2
-        ))
+print(f'Layer: {layer_num} of {total_layer_num}')
 
-        break
-    except Exception as e:
-        print(f"Intento {i+1}: Error al obtener estado - {e}")
-        if i < 2:  # Si no es el último intento
-            print("Esperando 3 segundos antes del siguiente intento...")
-            time.sleep(3)
-
-print("Desconectando...")
+print("Disconnecting...")
 printer.mqtt_stop()
